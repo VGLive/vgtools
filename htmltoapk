@@ -1,0 +1,1296 @@
+<!DOCTYPE html>
+<html class='dark' lang='en'>
+<head>
+<meta charset='UTF-8'/>
+<meta content='width=device-width, initial-scale=1.0' name='viewport'/>
+<title>HTML TO APK BUILDER PRO — ZIP & PowerShell GUI Generator</title>
+<script src='https://cdn.tailwindcss.com'></script>
+<script src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'></script>
+<link href='https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap' rel='stylesheet'/>
+<script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace']
+          },
+          colors: {
+            deep: '#070b14',
+            navy: '#0d1424',
+            panel: '#131c31',
+            hover: '#1b2744',
+            edge: '#233252'
+          }
+        }
+      }
+    };
+</script>
+<style id='page-skin-1' type='text/css'>
+body { background-color: #070b14; color: #f1f5f9; font-family: 'Inter', system-ui, sans-serif; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: #070b14; }
+::-webkit-scrollbar-thumb { background: #233252; border-radius: 9999px; }
+::-webkit-scrollbar-thumb:hover { background: #3b82f6; }
+.grad-btn { background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%); transition: all 0.2s ease; }
+.grad-btn:hover { opacity: 0.94; transform: translateY(-1px); box-shadow: 0 10px 25px -5px rgba(59, 130, 246, 0.45); }
+</style>
+</head>
+<body class='min-h-screen flex flex-col selection:bg-blue-500 selection:text-white'>
+<header class='bg-navy border-b border-edge sticky top-0 z-30 px-4 sm:px-6 py-3.5'>
+<div class='max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3'>
+<div class='flex items-center gap-3'>
+<div class='w-10 h-10 rounded-xl grad-btn flex items-center justify-center font-extrabold text-sm tracking-wider text-white shadow-lg'>APK</div>
+<div>
+<div class='flex items-center gap-2'>
+<h1 class='font-extrabold text-base sm:text-lg tracking-tight text-white'>HTML TO APK BUILDER PRO</h1>
+<span class='text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-400 border border-blue-500/30'>CORDOVA + PS1 GUI</span>
+</div>
+<p class='text-xs text-slate-400'>Browse Files One-by-One → Generate ZIP → Run <code class='text-purple-400'>build.bat</code> (0%–100% GUI) → Get APK in <code class='text-emerald-400'>dist\</code></p>
+</div>
+</div>
+<div class='flex items-center gap-2.5'>
+<button class='px-3.5 py-2 rounded-xl bg-panel hover:bg-hover border border-edge text-xs sm:text-sm font-semibold text-blue-300 transition flex items-center gap-1.5' id='loadDemoBtn' type='button'>
+<span>✨</span> Load Demo Single-File HTML App
+        </button>
+<button class='grad-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white flex items-center gap-2 shadow-md' id='headerGenerateBtn' type='button'>
+<span>📦</span> GENERATE PROJECT ZIP
+        </button>
+</div>
+</div>
+</header>
+<div class='hidden max-w-7xl w-full mx-auto px-4 sm:px-6 pt-4' id='toastBanner'>
+<div class='rounded-xl p-3.5 border flex items-center justify-between gap-3 text-sm' id='toastInner'>
+<span id='toastText'></span>
+<button class='text-xs uppercase font-bold opacity-75 hover:opacity-100 px-2 py-1' id='closeToastBtn' type='button'>Dismiss</button>
+</div>
+</div>
+<main class='max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6'>
+<section class='lg:col-span-4 flex flex-col gap-5'>
+<div class='bg-panel border border-edge rounded-2xl p-5 shadow-xl'>
+<div class='flex items-center justify-between mb-3'>
+<h2 class='font-bold text-base text-white flex items-center gap-2'>
+<span class='w-6 h-6 rounded-lg bg-blue-500/20 text-blue-400 grid place-items-center text-xs font-extrabold'>1</span>
+            Browse & Add Files One-by-One
+          </h2>
+<span class='text-xs font-mono px-2.5 py-0.5 rounded-full bg-deep border border-edge text-slate-300' id='fileCountBadge'>0 files</span>
+</div>
+<p class='text-xs text-slate-400 mb-4 leading-relaxed'>
+          Select your standalone <code class='text-blue-300'>.html</code> file first. Optionally add CSS, JS, or image files one by one—we automatically build the Cordova folder tree around them.
+        </p>
+<input accept='.html,.htm' class='hidden' id='inputHtml' type='file'/>
+<input accept='.css' class='hidden' id='inputCss' multiple='multiple' type='file'/>
+<input accept='.js' class='hidden' id='inputJs' multiple='multiple' type='file'/>
+<input accept='.png,.jpg,.jpeg,.svg,.gif,.webp,.ico,.json,.woff,.woff2,.ttf' class='hidden' id='inputAssets' multiple='multiple' type='file'/>
+<input accept='.png,.jpg,.jpeg,.webp,.svg,image/png,image/jpeg,image/webp,image/svg+xml' class='hidden' id='inputCustomIcon' type='file'/>
+<div class='grid grid-cols-1 gap-2.5'>
+<button class='w-full p-3 rounded-xl bg-deep hover:bg-hover border border-blue-500/40 text-left flex items-center justify-between group transition' onclick='document.getElementById('inputHtml').click()' type='button'>
+<div class='flex items-center gap-3'>
+<span class='text-xl'>📄</span>
+<div>
+<div class='text-sm font-semibold text-white group-hover:text-blue-400 transition'>Select Main HTML File <span class='text-rose-400'>*</span></div>
+<div class='text-[11px] text-slate-400'>Maps to <code class='text-slate-300'>www/index.html</code></div>
+</div>
+</div>
+<span class='text-xs font-semibold px-2.5 py-1 rounded-lg bg-blue-500/15 text-blue-300'>Browse</span>
+</button>
+<div class='grid grid-cols-3 gap-2'>
+<button class='p-2.5 rounded-xl bg-deep hover:bg-hover border border-edge text-center transition' onclick='document.getElementById('inputCss').click()' type='button'>
+<div class='text-lg mb-0.5'>🎨</div>
+<div class='text-xs font-semibold text-slate-200'>+ CSS</div>
+<div class='text-[10px] text-slate-400'>www/css/</div>
+</button>
+<button class='p-2.5 rounded-xl bg-deep hover:bg-hover border border-edge text-center transition' onclick='document.getElementById('inputJs').click()' type='button'>
+<div class='text-lg mb-0.5'>⚡</div>
+<div class='text-xs font-semibold text-slate-200'>+ JS</div>
+<div class='text-[10px] text-slate-400'>www/js/</div>
+</button>
+<button class='p-2.5 rounded-xl bg-deep hover:bg-hover border border-edge text-center transition' onclick='document.getElementById('inputAssets').click()' type='button'>
+<div class='text-lg mb-0.5'>🖼️</div>
+<div class='text-xs font-semibold text-slate-200'>+ Assets</div>
+<div class='text-[10px] text-slate-400'>www/images/</div>
+</button>
+</div>
+</div>
+<div class='mt-4'>
+<div class='flex items-center justify-between text-xs text-slate-400 mb-2'>
+<span class='font-semibold uppercase tracking-wider'>Staged ZIP Structure</span>
+<button class='text-rose-400 hover:underline text-[11px]' id='clearFilesBtn' type='button'>Clear All</button>
+</div>
+<div class='bg-deep border border-edge rounded-xl p-2.5 min-h-[210px] max-h-[300px] overflow-y-auto space-y-1.5 text-xs' id='fileQueueList'>
+<div class='text-slate-500 text-center py-12'>
+              No HTML file added yet.<br/>Click <strong class='text-slate-300'>Select Main HTML File</strong> or <strong class='text-blue-400'>Load Demo App</strong>.
+            </div>
+</div>
+</div>
+</div>
+<div class='bg-panel border border-edge rounded-2xl p-5 shadow-xl'>
+<div class='flex items-center justify-between mb-3'>
+<h2 class='font-bold text-base text-white flex items-center gap-2'>
+<span class='w-6 h-6 rounded-lg bg-purple-500/20 text-purple-400 grid place-items-center text-xs font-extrabold'>2</span>
+            Android Icon Generator
+          </h2>
+<button class='text-xs px-2.5 py-1 rounded-lg bg-deep hover:bg-hover border border-edge text-purple-300 font-semibold' onclick='document.getElementById('inputCustomIcon').click()' type='button'>Upload Icon (PNG/JPG)</button>
+</div>
+<div class='flex items-center gap-4'>
+<div class='shrink-0 flex flex-col items-center'>
+<canvas class='rounded-2xl shadow-lg border border-edge' height='96' id='iconPreviewCanvas' width='96'></canvas>
+<span class='text-[10px] text-emerald-400 font-semibold mt-1.5' id='iconSourceTag'>Auto-6 Densities</span>
+</div>
+<div class='flex-1 space-y-2.5'>
+<div class='grid grid-cols-2 gap-2'>
+<div>
+<label class='block text-[11px] text-slate-400 mb-1'>Style</label>
+<select class='w-full bg-deep border border-edge rounded-lg px-2 py-1.5 text-xs text-white outline-none focus:border-blue-500' id='iconStyle'>
+<option value='gradient'>Gradient</option>
+<option value='flat'>Flat Solid</option>
+<option value='neon'>Dark Neon</option>
+</select>
+</div>
+<div>
+<label class='block text-[11px] text-slate-400 mb-1'>Monogram</label>
+<input class='w-full bg-deep border border-edge rounded-lg px-2.5 py-1.5 text-xs text-white font-bold uppercase outline-none focus:border-blue-500' id='iconText' maxlength='3' type='text' value='APK'/>
+</div>
+</div>
+<div class='grid grid-cols-2 gap-2'>
+<div>
+<label class='block text-[11px] text-slate-400 mb-1'>Primary Color</label>
+<input class='w-full h-7 rounded-lg bg-deep border border-edge cursor-pointer' id='iconBg1' type='color' value='#3b82f6'/>
+</div>
+<div>
+<label class='block text-[11px] text-slate-400 mb-1'>Accent Color</label>
+<input class='w-full h-7 rounded-lg bg-deep border border-edge cursor-pointer' id='iconBg2' type='color' value='#8b5cf6'/>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<section class='lg:col-span-4 flex flex-col gap-5'>
+<div class='bg-panel border border-edge rounded-2xl p-5 shadow-xl flex-1 flex flex-col justify-between'>
+<div>
+<h2 class='font-bold text-base text-white flex items-center gap-2 mb-4'>
+<span class='w-6 h-6 rounded-lg bg-blue-500/20 text-blue-400 grid place-items-center text-xs font-extrabold'>3</span>
+            Android App & Manifest Settings
+          </h2>
+<div class='space-y-3.5'>
+<div>
+<label class='block text-xs text-slate-300 font-medium mb-1'>Application Name *</label>
+<input class='w-full bg-deep border border-edge rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-blue-500' id='appName' type='text' value='My Android App'/>
+</div>
+<div>
+<div class='flex items-center justify-between mb-1'>
+<label class='text-xs text-slate-300 font-medium'>Package ID *</label>
+<span class='text-[11px] text-emerald-400 font-medium' id='pkgStatus'>Valid Package ID</span>
+</div>
+<input class='w-full bg-deep border border-edge rounded-xl px-3 py-2 text-sm font-mono text-blue-300 outline-none focus:border-blue-500' id='packageId' type='text' value='com.studio.myhtmlapp'/>
+</div>
+<div class='grid grid-cols-2 gap-3'>
+<div>
+<label class='block text-xs text-slate-300 font-medium mb-1'>Version Name</label>
+<input class='w-full bg-deep border border-edge rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-blue-500' id='appVersion' type='text' value='1.0.0'/>
+</div>
+<div>
+<label class='block text-xs text-slate-300 font-medium mb-1'>Version Code</label>
+<input class='w-full bg-deep border border-edge rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-blue-500' id='versionCode' min='1' type='number' value='1'/>
+</div>
+</div>
+<div class='grid grid-cols-2 gap-3'>
+<div>
+<label class='block text-xs text-slate-300 font-medium mb-1'>Orientation</label>
+<select class='w-full bg-deep border border-edge rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-blue-500' id='orientation'>
+<option value='default'>Auto Rotate</option>
+<option value='portrait'>Portrait Only</option>
+<option value='landscape'>Landscape Only</option>
+</select>
+</div>
+<div>
+<label class='block text-xs text-slate-300 font-medium mb-1'>APK Build Mode</label>
+<select class='w-full bg-deep border border-edge rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-blue-500' id='buildVariant'>
+<option value='debug'>Debug APK (Ready to Install)</option>
+<option value='release'>Release APK (Unsigned/Custom)</option>
+</select>
+</div>
+</div>
+<div class='pt-2 border-t border-edge'>
+<div class='text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2.5'>WebView & System Behavior</div>
+<div class='grid grid-cols-2 gap-2.5 text-xs'>
+<label class='flex items-center gap-2 p-2.5 rounded-xl bg-deep border border-edge cursor-pointer'>
+<input class='accent-blue-500 w-4 h-4' id='optFullscreen' type='checkbox'/><span>Fullscreen Mode</span>
+</label>
+<label class='flex items-center gap-2 p-2.5 rounded-xl bg-deep border border-edge cursor-pointer'>
+<input checked='checked' class='accent-blue-500 w-4 h-4' id='optExternalLinks' type='checkbox'/><span>External Links</span>
+</label>
+<label class='flex items-center gap-2 p-2.5 rounded-xl bg-deep border border-edge cursor-pointer'>
+<input checked='checked' class='accent-blue-500 w-4 h-4' id='optBackExit' type='checkbox'/><span>Smart Back Button</span>
+</label>
+<label class='flex items-center gap-2 p-2.5 rounded-xl bg-deep border border-edge cursor-pointer'>
+<input checked='checked' class='accent-blue-500 w-4 h-4' id='optAutoInstallTools' type='checkbox'/><span>Auto-Install SDKs</span>
+</label>
+</div>
+</div>
+<div class='pt-2 border-t border-edge'>
+<div class='flex items-center justify-between mb-2.5'>
+<div class='text-xs font-semibold text-slate-400 uppercase tracking-wider'>Android SDK 34 Permissions</div>
+<button class='text-[11px] px-2 py-0.5 rounded-lg bg-deep hover:bg-hover border border-edge text-purple-300 font-semibold' id='permAllBtn' type='button'>Enable / Clear All</button>
+</div>
+<div class='grid grid-cols-2 gap-2 text-xs'>
+<label class='flex items-center gap-2 p-2 rounded-lg bg-deep border border-edge cursor-pointer'>
+<input checked='checked' class='accent-purple-500' id='permInternet' type='checkbox'/><span>INTERNET</span>
+</label>
+<label class='flex items-center gap-2 p-2 rounded-lg bg-deep border border-edge cursor-pointer'>
+<input checked='checked' class='accent-purple-500' id='permNetwork' type='checkbox'/><span>NETWORK_STATE</span>
+</label>
+<label class='flex items-center gap-2 p-2 rounded-lg bg-deep border border-edge cursor-pointer'>
+<input checked='checked' class='accent-purple-500' id='permCamera' type='checkbox'/><span>CAMERA (Scan/Photo)</span>
+</label>
+<label class='flex items-center gap-2 p-2 rounded-lg bg-deep border border-edge cursor-pointer'>
+<input class='accent-purple-500' id='permLocation' type='checkbox'/><span>FINE_LOCATION</span>
+</label>
+<label class='flex items-center gap-2 p-2 rounded-lg bg-deep border border-edge cursor-pointer'>
+<input class='accent-purple-500' id='permMic' type='checkbox'/><span>RECORD_AUDIO</span>
+</label>
+<label class='flex items-center gap-2 p-2 rounded-lg bg-deep border border-edge cursor-pointer'>
+<input checked='checked' class='accent-purple-500' id='permMedia' type='checkbox'/><span>READ_MEDIA_* (Img/Vid/Audio)</span>
+</label>
+<label class='flex items-center gap-2 p-2 rounded-lg bg-deep border border-edge cursor-pointer'>
+<input checked='checked' class='accent-purple-500' id='permStorage' type='checkbox'/><span>STORAGE Read/Write</span>
+</label>
+<label class='flex items-center gap-2 p-2 rounded-lg bg-deep border border-edge cursor-pointer'>
+<input class='accent-purple-500' id='permVibrate' type='checkbox'/><span>VIBRATE</span>
+</label>
+<label class='flex items-center gap-2 p-2 rounded-lg bg-deep border border-edge cursor-pointer'>
+<input class='accent-purple-500' id='permFlash' type='checkbox'/><span>FLASHLIGHT</span>
+</label>
+<label class='flex items-center gap-2 p-2 rounded-lg bg-deep border border-edge cursor-pointer'>
+<input class='accent-purple-500' id='permNotif' type='checkbox'/><span>NOTIFICATIONS</span>
+</label>
+</div>
+</div>
+</div>
+</div>
+<div class='mt-5 pt-4 border-t border-edge'>
+<div class='hidden mb-3' id='zipProgressWrap'>
+<div class='flex justify-between text-xs mb-1'>
+<span class='text-blue-300 font-medium' id='zipProgressLabel'>Packaging ZIP...</span>
+<span class='font-mono text-white font-bold' id='zipProgressPct'>0%</span>
+</div>
+<div class='w-full h-2 bg-deep rounded-full overflow-hidden'>
+<div class='h-full grad-btn transition-all duration-200' id='zipProgressBar' style='width: 0%'></div>
+</div>
+</div>
+<button class='w-full grad-btn py-3.5 px-5 rounded-xl font-extrabold text-sm text-white shadow-lg flex items-center justify-center gap-2' id='mainGenerateBtn' type='button'>
+<span>📦</span> GENERATE ZIP WITH build.bat & GUI
+          </button>
+</div>
+</div>
+</section>
+<section class='lg:col-span-4 flex flex-col gap-5'>
+<div class='bg-panel border border-edge rounded-2xl p-5 shadow-xl flex-1 flex flex-col'>
+<div class='flex items-center justify-between mb-3'>
+<h2 class='font-bold text-base text-white flex items-center gap-2'>
+<span class='w-6 h-6 rounded-lg bg-purple-500/20 text-purple-400 grid place-items-center text-xs font-extrabold'>4</span>
+            Generated Package Inspector
+          </h2>
+</div>
+<div class='flex gap-1.5 bg-deep p-1 rounded-xl border border-edge mb-3 text-xs'>
+<button class='inspector-tab flex-1 py-1.5 px-2 rounded-lg font-semibold bg-panel text-white' data-tab='bat' type='button'>build.bat</button>
+<button class='inspector-tab flex-1 py-1.5 px-2 rounded-lg font-semibold text-slate-400 hover:text-white' data-tab='vbs' type='button'>build.vbs</button>
+<button class='inspector-tab flex-1 py-1.5 px-2 rounded-lg font-semibold text-slate-400 hover:text-white' data-tab='ps1' type='button'>build-gui.ps1</button>
+</div>
+<pre class='flex-1 bg-deep border border-edge rounded-xl p-3.5 font-mono text-[11px] leading-relaxed text-slate-300 overflow-auto max-h-[370px] whitespace-pre' id='codeInspector'></pre>
+<div class='mt-4 bg-deep/90 border border-blue-500/25 rounded-xl p-3.5 text-xs space-y-2'>
+<div class='font-bold text-blue-300 flex items-center gap-1.5'>
+<span>🚀</span> What happens when you run <code class='text-white'>build.vbs</code>?
+          </div>
+<ol class='list-decimal list-inside text-slate-400 space-y-1 leading-relaxed'>
+<li>Extract the downloaded <strong class='text-slate-200'>.zip</strong> folder anywhere on Windows.</li>
+<li><strong class='text-blue-300'>Double-click build.bat</strong> (not build.vbs) to launch the GUI silently without the CMD window.</li>
+<li>Watch the live <strong class='text-white'>0% → 100% progress bar</strong> set up Cordova/Android/Gradle & compile your app.</li>
+<li>At <strong class='text-emerald-400'>100%</strong>, your installable <code class='text-emerald-300'>.apk</code> appears inside the <strong class='text-white'>dist\</strong> folder!</li>
+</ol>
+</div>
+</div>
+</section>
+</main>
+<script>
+    const projectState = {
+      mainHtml: null,
+      cssFiles: [],
+      jsFiles: [],
+      assetFiles: [],
+      customIconBlob: null,
+      activeTab: 'bat'
+    };
+
+    const ANDROID_DENSITIES = [
+      { name: 'ldpi', size: 36 },
+      { name: 'mdpi', size: 48 },
+      { name: 'hdpi', size: 72 },
+      { name: 'xhdpi', size: 96 },
+      { name: 'xxhdpi', size: 144 },
+      { name: 'xxxhdpi', size: 192 }
+    ];
+
+    function showToast(message, type = 'info') {
+      const banner = document.getElementById('toastBanner');
+      const inner = document.getElementById('toastInner');
+      const text = document.getElementById('toastText');
+      banner.classList.remove('hidden');
+      text.textContent = message;
+      if (type === 'success') {
+        inner.className = 'rounded-xl p-3.5 border flex items-center justify-between gap-3 text-sm bg-emerald-500/15 border-emerald-500/40 text-emerald-200';
+      } else if (type === 'error') {
+        inner.className = 'rounded-xl p-3.5 border flex items-center justify-between gap-3 text-sm bg-rose-500/15 border-rose-500/40 text-rose-200';
+      } else {
+        inner.className = 'rounded-xl p-3.5 border flex items-center justify-between gap-3 text-sm bg-blue-500/15 border-blue-500/40 text-blue-200';
+      }
+    }
+
+    document.getElementById('closeToastBtn').addEventListener('click', () => {
+      document.getElementById('toastBanner').classList.add('hidden');
+    });
+
+    function formatBytes(bytes) {
+      if (!bytes) return '0 B';
+      const k = 1024;
+      const sizes = ['B', 'KB', 'MB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+    }
+
+    document.getElementById('inputHtml').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const content = await file.text();
+      projectState.mainHtml = { name: file.name, content, size: file.size };
+      renderFileQueue();
+      showToast(`Loaded main HTML file: ${file.name}`, 'success');
+      e.target.value = '';
+    });
+
+    document.getElementById('inputCss').addEventListener('change', async (e) => {
+      for (const file of e.target.files) {
+        const content = await file.text();
+        projectState.cssFiles = projectState.cssFiles.filter(f => f.name !== file.name);
+        projectState.cssFiles.push({ name: file.name, content, size: file.size });
+      }
+      renderFileQueue();
+      e.target.value = '';
+    });
+
+    document.getElementById('inputJs').addEventListener('change', async (e) => {
+      for (const file of e.target.files) {
+        const content = await file.text();
+        projectState.jsFiles = projectState.jsFiles.filter(f => f.name !== file.name);
+        projectState.jsFiles.push({ name: file.name, content, size: file.size });
+      }
+      renderFileQueue();
+      e.target.value = '';
+    });
+
+    document.getElementById('inputAssets').addEventListener('change', async (e) => {
+      for (const file of e.target.files) {
+        const arrayBuffer = await file.arrayBuffer();
+        projectState.assetFiles = projectState.assetFiles.filter(f => f.name !== file.name);
+        projectState.assetFiles.push({ name: file.name, arrayBuffer, size: file.size });
+      }
+      renderFileQueue();
+      e.target.value = '';
+    });
+
+    function drawCustomToCanvas(canvas, size) {
+      const img = projectState.customIconImg;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, size, size);
+      const sw = img.naturalWidth || 512, sh = img.naturalHeight || 512;
+      const side = Math.min(sw, sh);
+      const sx = (sw - side) / 2, sy = (sh - side) / 2;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+    }
+
+    document.getElementById('inputCustomIcon').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const okType = /^image\//.test(file.type) || /\.(png|jpe?g|webp|svg)$/i.test(file.name);
+      if (!okType) {
+        showToast('Please choose an image file (PNG, JPG, WebP or SVG).', 'error');
+        e.target.value = '';
+        return;
+      }
+      const reader = new FileReader();
+      reader.onerror = () => showToast('Could not read that image file.', 'error');
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          projectState.customIconImg = img;
+          projectState.customIconBlob = file;
+          drawCustomToCanvas(document.getElementById('iconPreviewCanvas'), 96);
+          document.getElementById('iconSourceTag').textContent = 'Custom Icon: ' + file.name.slice(0, 18);
+          showToast(`Custom icon loaded: ${file.name} (auto-cropped square, 6 densities)`, 'success');
+        };
+        img.onerror = () => showToast('That image could not be decoded. Try a PNG or JPG.', 'error');
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+      e.target.value = '';
+    });
+
+    document.getElementById('clearFilesBtn').addEventListener('click', () => {
+      projectState.mainHtml = null;
+      projectState.cssFiles = [];
+      projectState.jsFiles = [];
+      projectState.assetFiles = [];
+      renderFileQueue();
+    });
+
+    document.getElementById('loadDemoBtn').addEventListener('click', () => {
+      const demoHtml = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pocket Counter Pro</title>
+  <style>
+- { box-sizing: border-box; font-family: system-ui, sans-serif; }
+    body { margin: 0; min-height: 100vh; background: #0f172a; color: #f8fafc; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; }
+    .card { background: #1e293b; border-radius: 24px; padding: 32px; width: 100%; max-width: 360px; text-align: center; box-shadow: 0 20px 40px rgba(0,0,0,0.4); }
+    h1 { font-size: 20px; margin: 0 0 8px; color: #93c5fd; }
+    .count { font-size: 72px; font-weight: 800; margin: 20px 0; }
+    .row { display: flex; gap: 12px; }
+    button { flex: 1; padding: 16px; border: none; border-radius: 14px; font-size: 18px; font-weight: 700; cursor: pointer; color: #fff; }
+    .dec { background: #334155; }
+    .inc { background: linear-gradient(135deg, #3b82f6, #8b5cf6); }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Android Native HTML App</h1>
+    <p style="color:#94a3b8;font-size:13px;">Compiled via HTML to APK Builder Pro</p>
+    <div class="count" id="val">0</div>
+    <div class="row">
+      <button class="dec" onclick="update(-1)">−</button>
+      <button class="inc" onclick="update(1)">+</button>
+    </div>
+  </div>
+  <script>
+    let n = Number(localStorage.getItem('apk_demo_count') || 0);
+    const el = document.getElementById('val');
+    el.textContent = n;
+    function update(d) {
+      n += d;
+      el.textContent = n;
+      localStorage.setItem('apk_demo_count', n);
+      if (navigator.vibrate) navigator.vibrate(25);
+    }
+  <\/script>
+</body>
+</html>`;
+      projectState.mainHtml = { name: 'index.html', content: demoHtml, size: demoHtml.length };
+      renderFileQueue();
+      showToast('Loaded standalone single-file HTML demo app! Ready to generate ZIP.', 'success');
+    });
+
+    function renderFileQueue() {
+      const container = document.getElementById('fileQueueList');
+      const items = [];
+
+      if (projectState.mainHtml) {
+        items.push({ type: 'html', label: projectState.mainHtml.name, dest: 'www/index.html', size: formatBytes(projectState.mainHtml.size), badge: 'bg-blue-500/20 text-blue-300' });
+      }
+      projectState.cssFiles.forEach((f, idx) => {
+        items.push({ type: 'css', idx, label: f.name, dest: `www/css/${f.name}`, size: formatBytes(f.size), badge: 'bg-cyan-500/20 text-cyan-300' });
+      });
+      projectState.jsFiles.forEach((f, idx) => {
+        items.push({ type: 'js', idx, label: f.name, dest: `www/js/${f.name}`, size: formatBytes(f.size), badge: 'bg-amber-500/20 text-amber-300' });
+      });
+      projectState.assetFiles.forEach((f, idx) => {
+        items.push({ type: 'asset', idx, label: f.name, dest: `www/images/${f.name}`, size: formatBytes(f.size), badge: 'bg-purple-500/20 text-purple-300' });
+      });
+
+      document.getElementById('fileCountBadge').textContent = `${items.length} file${items.length === 1 ? '' : 's'}`;
+
+      if (items.length === 0) {
+        container.innerHTML = `<div class="text-slate-500 text-center py-12">No HTML file added yet.<br />Click <strong class="text-slate-300">Select Main HTML File</strong> or <strong class="text-blue-400">Load Demo App</strong>.</div>`;
+        return;
+      }
+
+      container.innerHTML = items.map((item) => `
+        <div class="flex items-center justify-between gap-2 bg-panel border border-edge rounded-lg px-2.5 py-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${item.badge}">${item.type.toUpperCase()}</span>
+              <span class="font-semibold text-slate-200 truncate">${escapeHtml(item.label)}</span>
+            </div>
+            <div class="text-[10px] font-mono text-slate-400 truncate mt-0.5">→ ${escapeHtml(item.dest)} (${item.size})</div>
+          </div>
+          <button type="button" onclick="removeQueuedFile('${item.type}', ${item.idx ?? 0})" class="text-slate-400 hover:text-rose-400 px-1.5 py-1 text-xs font-bold" title="Remove">✕</button>
+        </div>
+      `).join('');
+    }
+
+    window.removeQueuedFile = function(type, idx) {
+      if (type === 'html') projectState.mainHtml = null;
+      if (type === 'css') projectState.cssFiles.splice(idx, 1);
+      if (type === 'js') projectState.jsFiles.splice(idx, 1);
+      if (type === 'asset') projectState.assetFiles.splice(idx, 1);
+      renderFileQueue();
+    };
+
+    function drawIconToCanvas(canvas, size) {
+      const ctx = canvas.getContext('2d');
+      const style = document.getElementById('iconStyle').value;
+      const c1 = document.getElementById('iconBg1').value;
+      const c2 = document.getElementById('iconBg2').value;
+      const text = (document.getElementById('iconText').value || 'APK').toUpperCase();
+
+      ctx.clearRect(0, 0, size, size);
+
+      if (style === 'gradient') {
+        const g = ctx.createLinearGradient(0, 0, size, size);
+        g.addColorStop(0, c1);
+        g.addColorStop(1, c2);
+        ctx.fillStyle = g;
+      } else if (style === 'flat') {
+        ctx.fillStyle = c1;
+      } else {
+        ctx.fillStyle = '#090d16';
+      }
+      ctx.fillRect(0, 0, size, size);
+
+      if (style === 'neon') {
+        ctx.strokeStyle = c1;
+        ctx.lineWidth = Math.max(3, size * 0.06);
+        ctx.strokeRect(size * 0.1, size * 0.1, size * 0.8, size * 0.8);
+      }
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `800 ${Math.round(size * 0.36)}px Inter, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, size / 2, size / 2 + size * 0.02);
+    }
+
+    function updateIconPreview() {
+      if (projectState.customIconBlob) return;
+      drawIconToCanvas(document.getElementById('iconPreviewCanvas'), 96);
+    }
+
+    ['iconStyle', 'iconBg1', 'iconBg2', 'iconText'].forEach(id => {
+      document.getElementById(id).addEventListener('input', () => {
+        projectState.customIconBlob = null;
+        projectState.customIconImg = null;
+        document.getElementById('iconSourceTag').textContent = 'Auto-6 Densities';
+        updateIconPreview();
+      });
+    });
+    updateIconPreview();
+
+    async function generateAndroidIconBlobs() {
+      const result = {};
+      if (projectState.customIconImg) {
+        const cv = document.createElement('canvas');
+        for (const d of ANDROID_DENSITIES) {
+          cv.width = d.size;
+          cv.height = d.size;
+          drawCustomToCanvas(cv, d.size);
+          result[d.name] = await new Promise(resolve => cv.toBlob(resolve, 'image/png'));
+        }
+        return result;
+      }
+      const offscreen = document.createElement('canvas');
+      for (const d of ANDROID_DENSITIES) {
+        offscreen.width = d.size;
+        offscreen.height = d.size;
+        drawIconToCanvas(offscreen, d.size);
+        const blob = await new Promise(resolve => offscreen.toBlob(resolve, 'image/png'));
+        result[d.name] = blob;
+      }
+      return result;
+    }
+
+    function getConfig() {
+      const rawAppName = document.getElementById('appName').value.trim() || 'My Android App';
+      const safeSlug = rawAppName.replace(/[^a-zA-Z0-9_-]/g, '_') || 'MyAndroidApp';
+      return {
+        appName: rawAppName,
+        safeSlug,
+        packageId: document.getElementById('packageId').value.trim() || 'com.studio.myhtmlapp',
+        version: document.getElementById('appVersion').value.trim() || '1.0.0',
+        versionCode: parseInt(document.getElementById('versionCode').value, 10) || 1,
+        orientation: document.getElementById('orientation').value,
+        buildVariant: document.getElementById('buildVariant').value,
+        fullscreen: document.getElementById('optFullscreen').checked,
+        externalLinks: document.getElementById('optExternalLinks').checked,
+        backExit: document.getElementById('optBackExit').checked,
+        autoInstallTools: document.getElementById('optAutoInstallTools').checked,
+        bgColor: document.getElementById('iconBg1').value,
+        perms: {
+          internet: document.getElementById('permInternet').checked,
+          network: document.getElementById('permNetwork').checked,
+          camera: document.getElementById('permCamera').checked,
+          location: document.getElementById('permLocation').checked,
+          mic: document.getElementById('permMic').checked,
+          media: document.getElementById('permMedia').checked,
+          storage: document.getElementById('permStorage').checked,
+          vibrate: document.getElementById('permVibrate').checked,
+          flash: document.getElementById('permFlash').checked,
+          notif: document.getElementById('permNotif').checked
+        }
+      };
+    }
+
+    function needsRuntimePerms(cfg) {
+      const p = cfg.perms;
+      return !!(p.camera || p.location || p.mic || p.media || p.storage || p.notif);
+    }
+
+    function runtimePermList(cfg) {
+      const P = 'android.permission.', p = cfg.perms, l = [];
+      if (p.camera) l.push(P + 'CAMERA');
+      if (p.location) l.push(P + 'ACCESS_FINE_LOCATION', P + 'ACCESS_COARSE_LOCATION');
+      if (p.mic) l.push(P + 'RECORD_AUDIO');
+      if (p.media) l.push(P + 'READ_MEDIA_IMAGES', P + 'READ_MEDIA_VIDEO', P + 'READ_MEDIA_AUDIO');
+      if (p.storage) l.push(P + 'READ_EXTERNAL_STORAGE', P + 'WRITE_EXTERNAL_STORAGE');
+      if (p.notif) l.push(P + 'POST_NOTIFICATIONS');
+      return l;
+    }
+
+    function generateBuildBat() {
+      return `@echo off
+setlocal
+title HTML TO APK BUILDER PRO - Launcher
+cd /d "%~dp0"
+
+net session >nul 2>&1
+if %errorlevel% neq 0 (
+    echo Requesting Administrator permission...
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "Start-Process -FilePath '%~f0' -Verb RunAs"
+    exit /b
+)
+cd /d "%~dp0"
+
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "Get-ChildItem -LiteralPath '%~dp0' -Recurse -Force | Unblock-File -ErrorAction SilentlyContinue" >nul 2>&1
+
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "try { Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy Bypass -Force } catch {}" >nul 2>&1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "try { Add-MpPreference -ExclusionPath '%~dp0','C:\\Gradle','C:\\GradleUserHome' } catch {}" >nul 2>&1
+
+echo Launching native PowerShell Build GUI...
+powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File "%~dp0build-gui.ps1" >> "%~dp0launch.log" 2>&1
+if %errorlevel% neq 0 (
+    echo.
+    echo [ERROR] PowerShell GUI exited with code %errorlevel%. See launch.log
+    pause
+)
+endlocal
+`;
+    }
+
+    function generateBuildVbs() {
+      return `Set fso = CreateObject("Scripting.FileSystemObject")
+Set sh  = CreateObject("Shell.Application")
+dir = fso.GetParentFolderName(WScript.ScriptFullName)
+sh.ShellExecute "cmd.exe", "/c """ & dir & "\\build.bat""", dir, "runas", 0
+`;
+    }
+
+    function generateBuildGuiPs1(cfg) {
+      const isRelease = cfg.buildVariant === 'release';
+      const gradleTask = isRelease ? 'assembleRelease' : 'assembleDebug';
+      const releaseFlag = isRelease ? '--release' : '--debug';
+      const apkSubPath = isRelease
+        ? 'platforms\\android\\app\\build\\outputs\\apk\\release'
+        : 'platforms\\android\\app\\build\\outputs\\apk\\debug';
+
+      const pluginCmds = ['cordova-plugin-androidx-adapter'];
+      if (needsRuntimePerms(cfg)) {
+        pluginCmds.push('cordova-plugin-android-permissions');
+      }
+      if (cfg.perms.storage || cfg.perms.media) {
+        pluginCmds.push('cordova-plugin-file');
+      }
+      if (cfg.externalLinks) {
+        pluginCmds.push('cordova-plugin-inappbrowser');
+      }
+
+      return `Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+
+$ErrorActionPreference = "Stop"
+$ProjectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+Set-Location $ProjectRoot
+
+$AppName    = "${cfg.safeSlug}"
+$AppVersion = "${cfg.version}"
+$BuildFlag  = "${releaseFlag}"
+$DistDir    = Join-Path $ProjectRoot "dist"
+$Plugins    = @(${pluginCmds.map(p => `"${p}"`).join(', ')})
+
+$form = New-Object System.Windows.Forms.Form
+$form.Text = "HTML TO APK BUILDER PRO - Live APK Compiler"
+$form.Size = New-Object System.Drawing.Size(760, 520)
+$form.StartPosition = "CenterScreen"
+$form.FormBorderStyle = "FixedDialog"
+$form.MaximizeBox = $false
+$form.BackColor = [System.Drawing.Color]::FromArgb(13, 20, 36)
+$form.ForeColor = [System.Drawing.Color]::FromArgb(241, 245, 249)
+
+$titleLabel = New-Object System.Windows.Forms.Label
+$titleLabel.Text = "BUILDING ANDROID APK: ${cfg.appName} (v${cfg.version})"
+$titleLabel.Font = New-Object System.Drawing.Font("Segoe UI", 13, [System.Drawing.FontStyle]::Bold)
+$titleLabel.ForeColor = [System.Drawing.Color]::FromArgb(96, 165, 250)
+$titleLabel.Location = New-Object System.Drawing.Point(24, 20)
+$titleLabel.Size = New-Object System.Drawing.Size(700, 28)
+$form.Controls.Add($titleLabel)
+
+$statusLabel = New-Object System.Windows.Forms.Label
+$statusLabel.Text = "Initializing build environment..."
+$statusLabel.Font = New-Object System.Drawing.Font("Segoe UI", 10, [System.Drawing.FontStyle]::Regular)
+$statusLabel.ForeColor = [System.Drawing.Color]::FromArgb(148, 163, 184)
+$statusLabel.Location = New-Object System.Drawing.Point(24, 54)
+$statusLabel.Size = New-Object System.Drawing.Size(580, 22)
+$form.Controls.Add($statusLabel)
+
+$pctLabel = New-Object System.Windows.Forms.Label
+$pctLabel.Text = "0%"
+$pctLabel.Font = New-Object System.Drawing.Font("Consolas", 14, [System.Drawing.FontStyle]::Bold)
+$pctLabel.ForeColor = [System.Drawing.Color]::FromArgb(167, 139, 250)
+$pctLabel.TextAlign = "MiddleRight"
+$pctLabel.Location = New-Object System.Drawing.Point(610, 48)
+$pctLabel.Size = New-Object System.Drawing.Size(110, 30)
+$form.Controls.Add($pctLabel)
+
+$progressBar = New-Object System.Windows.Forms.ProgressBar
+$progressBar.Location = New-Object System.Drawing.Point(24, 84)
+$progressBar.Size = New-Object System.Drawing.Size(696, 24)
+$progressBar.Minimum = 0
+$progressBar.Maximum = 100
+$progressBar.Value = 0
+$progressBar.Style = "Continuous"
+$form.Controls.Add($progressBar)
+
+$logBox = New-Object System.Windows.Forms.TextBox
+$logBox.Multiline = $true
+$logBox.ReadOnly = $true
+$logBox.ScrollBars = "Vertical"
+$logBox.BackColor = [System.Drawing.Color]::FromArgb(7, 11, 20)
+$logBox.ForeColor = [System.Drawing.Color]::FromArgb(203, 213, 225)
+$logBox.Font = New-Object System.Drawing.Font("Consolas", 9.5)
+$logBox.Location = New-Object System.Drawing.Point(24, 122)
+$logBox.Size = New-Object System.Drawing.Size(696, 290)
+$form.Controls.Add($logBox)
+
+$openDistBtn = New-Object System.Windows.Forms.Button
+$openDistBtn.Text = "Open dist Folder (APK Ready)"
+$openDistBtn.Font = New-Object System.Drawing.Font("Segoe UI", 10, [System.Drawing.FontStyle]::Bold)
+$openDistBtn.BackColor = [System.Drawing.Color]::FromArgb(16, 185, 129)
+$openDistBtn.ForeColor = [System.Drawing.Color]::White
+$openDistBtn.FlatStyle = "Flat"
+$openDistBtn.Location = New-Object System.Drawing.Point(24, 426)
+$openDistBtn.Size = New-Object System.Drawing.Size(260, 38)
+$openDistBtn.Enabled = $false
+$openDistBtn.Add_Click({
+    if (Test-Path $DistDir) { Start-Process "explorer.exe" $DistDir }
+})
+$form.Controls.Add($openDistBtn)
+
+$closeBtn = New-Object System.Windows.Forms.Button
+$closeBtn.Text = "Close"
+$closeBtn.Font = New-Object System.Drawing.Font("Segoe UI", 10)
+$closeBtn.BackColor = [System.Drawing.Color]::FromArgb(30, 41, 59)
+$closeBtn.ForeColor = [System.Drawing.Color]::White
+$closeBtn.FlatStyle = "Flat"
+$closeBtn.Location = New-Object System.Drawing.Point(600, 426)
+$closeBtn.Size = New-Object System.Drawing.Size(120, 38)
+$closeBtn.Add_Click({ $form.Close() })
+$form.Controls.Add($closeBtn)
+
+function Update-UI {
+    param([int]$Percent, [string]$Status, [string]$LogLine = "")
+    if ($Percent -gt 100) { $Percent = 100 }
+    if ($Percent -lt 0)   { $Percent = 0 }
+    $progressBar.Value = $Percent
+    $pctLabel.Text = "$Percent%"
+    $statusLabel.Text = $Status
+    if ($LogLine -ne "") {
+        $stamp = (Get-Date).ToString("HH:mm:ss")
+        $logBox.AppendText("[$stamp] $LogLine" + "\`r\`n")
+        $logBox.SelectionStart = $logBox.Text.Length
+        $logBox.ScrollToCaret()
+    }
+    [System.Windows.Forms.Application]::DoEvents()
+}
+
+function Find-Jdk17 {
+    $candidates = @()
+    if ($env:JAVA_HOME) { $candidates += $env:JAVA_HOME }
+    $roots = @(
+        "C:\\Program Files\\Eclipse Adoptium",
+        "C:\\Program Files\\Java",
+        "C:\\Program Files\\Microsoft",
+        "C:\\Program Files\\Zulu",
+        "C:\\Program Files\\Amazon Corretto",
+        "C:\\Program Files\\BellSoft"
+    )
+    foreach ($r in $roots) {
+        if (Test-Path $r) {
+            Get-ChildItem -Path $r -Directory -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name -match "17" } |
+                ForEach-Object { $candidates += $_.FullName }
+        }
+    }
+    foreach ($c in $candidates) {
+        if ((Test-Path "$c\\bin\\javac.exe") -and ($c -match "17")) { return $c }
+    }
+    return $null
+}
+
+$form.Add_Shown({
+    try {
+        $ProgressPreference = "SilentlyContinue"
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+        Update-UI 5 "Step 1/5: Verifying Node.js, Java JDK, Android SDK & Cordova..." "Checking system toolchain..."
+
+        if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+            ${cfg.autoInstallTools ? `
+            Update-UI 10 "Installing Node.js LTS via download..." "Node.js not found. Downloading official LTS installer..."
+            $nodeUrl = "https://nodejs.org/dist/v20.18.0/node-v20.18.0-x64.msi"
+            $nodeMsi = "$env:TEMP\\node-lts.msi"
+            Invoke-WebRequest -Uri $nodeUrl -OutFile $nodeMsi -UseBasicParsing
+            Start-Process msiexec.exe -ArgumentList "/i \`"$nodeMsi\`" /qn /norestart" -Wait
+            Remove-Item $nodeMsi -Force
+            $env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
+            ` : `throw "Node.js is not installed. Please install Node.js LTS and re-run build.vbs."`}
+        }
+        Update-UI 15 "Node.js verified." ("Node version: " + (node -v))
+
+        $jdk17Path = Find-Jdk17
+        if (-not $jdk17Path) {
+            ${cfg.autoInstallTools ? `
+            Update-UI 20 "Downloading and installing Eclipse Temurin JDK 17..." "JDK 17 not found. Downloading official JDK 17 installer..."
+            $jdkUrl = "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.10%2B7/OpenJDK17U-jdk_x64_windows_hotspot_17.0.10_7.msi"
+            $jdkMsi = "$env:TEMP\\jdk17.msi"
+            Invoke-WebRequest -Uri $jdkUrl -OutFile $jdkMsi -UseBasicParsing
+            Update-UI 22 "Installing JDK 17 (Silent)..." "Running msiexec to install JDK 17..."
+            Start-Process msiexec.exe -ArgumentList "/i \`"$jdkMsi\`" ADDLOCAL=FeatureMain,FeatureEnvironment,FeatureJarFileRunWith,FeatureJavaHome /quiet /norestart" -Wait
+            Remove-Item $jdkMsi -Force
+            Start-Sleep -Seconds 2
+            $jdk17Path = Find-Jdk17
+            ` : `throw "Java JDK 17 is missing. Install Temurin JDK 17 and re-run build.vbs."`}
+        }
+        if (-not $jdk17Path) { throw "JDK 17 could not be located after installation. Install Temurin JDK 17 manually." }
+        $env:JAVA_HOME = $jdk17Path
+        $env:Path = "$jdk17Path\\bin;" + $env:Path
+        Update-UI 25 "Java JDK 17 verified." ("JAVA_HOME = " + $env:JAVA_HOME)
+
+        $sdkRoot = $env:ANDROID_HOME
+        if (-not $sdkRoot) { $sdkRoot = "$env:LOCALAPPDATA\\Android\\Sdk" }
+        if (-not (Test-Path "$sdkRoot\\platform-tools")) {
+            ${cfg.autoInstallTools ? `
+            Update-UI 28 "Downloading official Google Android Command-Line Tools..." "Provisioning Android SDK in $sdkRoot..."
+            New-Item -ItemType Directory -Force -Path "$sdkRoot\\cmdline-tools" | Out-Null
+            $zipTmp = "$env:TEMP\\android-cmdline.zip"
+            Invoke-WebRequest -Uri "https://dl.google.com/android/repository/commandlinetools-win-11076708_latest.zip" -OutFile $zipTmp -UseBasicParsing
+            Expand-Archive -Path $zipTmp -DestinationPath "$sdkRoot\\cmdline-tools" -Force
+            if (Test-Path "$sdkRoot\\cmdline-tools\\latest") { Remove-Item "$sdkRoot\\cmdline-tools\\latest" -Recurse -Force }
+            Rename-Item -Path "$sdkRoot\\cmdline-tools\\cmdline-tools" -NewName "latest"
+            Remove-Item $zipTmp -Force
+            $env:ANDROID_HOME = $sdkRoot
+            [System.Environment]::SetEnvironmentVariable("ANDROID_HOME", $sdkRoot, "User")
+            $sdkMgr = "$sdkRoot\\cmdline-tools\\latest\\bin\\sdkmanager.bat"
+            $prevEAPsdk = $ErrorActionPreference
+            $ErrorActionPreference = "Continue"
+            1..10 | ForEach-Object { "y" } | & $sdkMgr --licenses | Out-Null
+            & $sdkMgr "platform-tools" "platforms;android-34" "build-tools;34.0.0" 2>&1 | Out-Null
+            $ErrorActionPreference = $prevEAPsdk
+            ` : `throw "Android SDK not found at $sdkRoot."`}
+        }
+        $env:ANDROID_HOME = $sdkRoot
+        $env:ANDROID_SDK_ROOT = $sdkRoot
+        $env:Path = "$env:Path;$sdkRoot\\platform-tools;$sdkRoot\\cmdline-tools\\latest\\bin"
+        Update-UI 35 "Android SDK verified." ("ANDROID_HOME = " + $sdkRoot)
+
+        if (-not (Get-Command cordova -ErrorAction SilentlyContinue)) {
+            Update-UI 40 "Installing Apache Cordova CLI globally via npm..." "Running: npm install -g cordova"
+            $prevEAPnpm = $ErrorActionPreference
+            $ErrorActionPreference = "Continue"
+            npm install -g cordova 2>&1 | Out-Null
+            $ErrorActionPreference = $prevEAPnpm
+            $env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User") + ";" + $env:Path
+        }
+        Update-UI 45 "Apache Cordova CLI ready." ("Cordova version: " + (cordova -v))
+
+        $prevEAPcdv = $ErrorActionPreference
+        $ErrorActionPreference = "Continue"
+        if (-not (Test-Path (Join-Path $ProjectRoot "platforms\\android"))) {
+            Update-UI 52 "Step 2/5: Adding cordova-android@13.0.0 platform..." "Running: cordova platform add android@13.0.0"
+            $platformOut = cordova platform add android@13.0.0 --no-telemetry 2>&1
+            foreach ($line in $platformOut) { Update-UI 58 "Configuring Android platform..." ([string]$line) }
+        }
+
+        $pStep = 60
+        foreach ($plg in $Plugins) {
+            Update-UI $pStep "Step 3/5: Installing plugin $plg..." ("Running: cordova plugin add " + $plg)
+            $plgOut = cordova plugin add $plg --no-telemetry 2>&1
+            foreach ($line in $plgOut) { [System.Windows.Forms.Application]::DoEvents() }
+            $pStep += 3
+        }
+        $ErrorActionPreference = $prevEAPcdv
+
+        $gradleVersion = "8.7"
+        $gradleHome = "C:\\Gradle"
+        $gradleDir  = "$gradleHome\\gradle-$gradleVersion"
+        $gradleBin  = "$gradleDir\\bin\\gradle.bat"
+
+        Update-UI 71 "Step 4/5: Locating Gradle $gradleVersion..." "Checking $gradleBin"
+
+        if (-not (Test-Path $gradleBin)) {
+            Update-UI 72 "Gradle not found - downloading Gradle $gradleVersion..." "Gradle missing. Downloading and extracting silently..."
+            New-Item -ItemType Directory -Force -Path $gradleHome | Out-Null
+            $gradleZip = "$env:TEMP\\gradle-$gradleVersion-bin.zip"
+            $gradleUrls = @(
+                "https://services.gradle.org/distributions/gradle-$gradleVersion-bin.zip",
+                "https://downloads.gradle.org/distributions/gradle-$gradleVersion-bin.zip",
+                "https://github.com/gradle/gradle-distributions/releases/download/v$gradleVersion.0/gradle-$gradleVersion-bin.zip"
+            )
+            $downloaded = $false
+            foreach ($u in $gradleUrls) {
+                try {
+                    if (Test-Path $gradleZip) { Remove-Item $gradleZip -Force }
+                    Invoke-WebRequest -Uri $u -OutFile $gradleZip -UseBasicParsing
+                    if ((Get-Item $gradleZip).Length -gt 50MB) { $downloaded = $true; break }
+                } catch {
+                    Update-UI 72 "Mirror failed, trying next..." ("Download failed: " + $u)
+                }
+            }
+            if (-not $downloaded) { throw "Could not download Gradle $gradleVersion from any mirror. Check your internet connection." }
+
+            Update-UI 74 "Extracting Gradle..." "Extracting to $gradleHome"
+            Expand-Archive -Path $gradleZip -DestinationPath $gradleHome -Force
+            Remove-Item $gradleZip -Force
+            if (-not (Test-Path $gradleBin)) { throw "Gradle extraction failed: $gradleBin not found." }
+        }
+
+        $gradleBinDir = "$gradleDir\\bin"
+        if ($env:Path -notlike "*$gradleBinDir*") { $env:Path = "$gradleBinDir;" + $env:Path }
+        $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+        if ([string]::IsNullOrEmpty($userPath)) { $userPath = "" }
+        if ($userPath -notlike "*$gradleBinDir*") {
+            [Environment]::SetEnvironmentVariable("Path", ($userPath.TrimEnd(';') + ";" + $gradleBinDir), "User")
+        }
+        [Environment]::SetEnvironmentVariable("GRADLE_HOME", $gradleDir, "User")
+        $env:GRADLE_HOME = $gradleDir
+
+        $env:GRADLE_USER_HOME = "C:\\GradleUserHome"
+        New-Item -ItemType Directory -Force -Path $env:GRADLE_USER_HOME | Out-Null
+
+        Update-UI 76 "Gradle ready." ("Gradle: " + $gradleBin)
+
+        Update-UI 78 "Step 4/5: Compiling Android APK (${cfg.buildVariant})..." "Running: gradle ${gradleTask} (first build downloads dependencies)"
+
+        Push-Location "$ProjectRoot\\platforms\\android"
+        $prevEAP = $ErrorActionPreference
+        $ErrorActionPreference = "Continue"
+        try {
+            $script:pct = 78
+            & $gradleBin ${gradleTask} --no-daemon --console=plain 2>&1 | ForEach-Object {
+                $l = [string]$_
+                if ($l.Trim() -ne "") {
+                    if ($script:pct -lt 93 -and $l -match "^> Task") { $script:pct++ }
+                    Update-UI $script:pct "Compiling Android APK via Gradle..." $l
+                }
+            }
+            $gradleExit = $LASTEXITCODE
+        } finally {
+            $ErrorActionPreference = $prevEAP
+            Pop-Location
+        }
+        if ($gradleExit -ne 0) {
+            throw "Gradle build failed (exit code $gradleExit). See the log above for the real error."
+        }
+
+        Update-UI 95 "Step 5/5: Copying generated APK to dist folder..." "Scanning build outputs..."
+        $apkDir = Join-Path $ProjectRoot "${apkSubPath}"
+        $builtApk = Get-ChildItem -Path $apkDir -Filter "*.apk" -ErrorAction SilentlyContinue | Select-Object -First 1
+        if (-not $builtApk) {
+            throw "Build finished but no .apk file was found in $apkDir."
+        }
+
+        New-Item -ItemType Directory -Force -Path $DistDir | Out-Null
+        $finalApkName = $AppName + "_v" + $AppVersion + "_${cfg.buildVariant}.apk"
+        $finalApkPath = Join-Path $DistDir $finalApkName
+        Copy-Item -Path $builtApk.FullName -Destination $finalApkPath -Force
+
+        $sizeMB = [Math]::Round((Get-Item $finalApkPath).Length / 1MB, 2)
+        $doneMsg = "COMPLETED 100%! APK saved to dist\\" + $finalApkName + " (" + $sizeMB + " MB)"
+        $okMsg   = "SUCCESS: " + $finalApkPath + " (" + $sizeMB + " MB)"
+        Update-UI 100 $doneMsg $okMsg
+        $pctLabel.ForeColor = [System.Drawing.Color]::FromArgb(16, 185, 129)
+        $openDistBtn.Enabled = $true
+    }
+    catch {
+        $statusLabel.Text = "BUILD FAILED - See error details below."
+        $statusLabel.ForeColor = [System.Drawing.Color]::FromArgb(239, 68, 68)
+        Update-UI $progressBar.Value "Build Error" ("ERROR: " + $_.Exception.Message)
+    }
+})
+
+[void]$form.ShowDialog()
+`;
+    }
+
+    function generateConfigXml(cfg) {
+      const perms = [];
+      if (cfg.perms.internet) perms.push('<uses-permission android:name="android.permission.INTERNET" />');
+      if (cfg.perms.network) perms.push('<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />');
+      if (cfg.perms.camera) {
+        perms.push('<uses-permission android:name="android.permission.CAMERA" />');
+        perms.push('<uses-feature android:name="android.hardware.camera" android:required="false" />');
+        perms.push('<uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />');
+      }
+      if (cfg.perms.flash) perms.push('<uses-permission android:name="android.permission.FLASHLIGHT" />');
+      if (cfg.perms.vibrate) perms.push('<uses-permission android:name="android.permission.VIBRATE" />');
+      if (cfg.perms.notif) perms.push('<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />');
+      if (cfg.perms.storage) {
+        perms.push('<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />');
+        perms.push('<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="32" />');
+      }
+      if (cfg.perms.location) {
+        perms.push('<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />');
+        perms.push('<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />');
+      }
+      if (cfg.perms.mic) perms.push('<uses-permission android:name="android.permission.RECORD_AUDIO" />');
+      if (cfg.perms.media) {
+        perms.push('<uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />');
+        perms.push('<uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />');
+        perms.push('<uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />');
+      }
+
+      return `<?xml version='1.0' encoding='utf-8'?>
+<widget id="${escapeXml(cfg.packageId)}" version="${escapeXml(cfg.version)}" android-versionCode="${cfg.versionCode}" xmlns="http://www.w3.org/ns/widgets" xmlns:cdv="http://cordova.apache.org/ns/1.0" xmlns:android="http://schemas.android.com/apk/res/android">
+    <name>${escapeXml(cfg.appName)}</name>
+    <description>Built with HTML TO APK BUILDER PRO</description>
+    <author>Developer</author>
+    <content src="index.html" />
+
+    <preference name="Orientation" value="${cfg.orientation}" />
+    <preference name="Fullscreen" value="${cfg.fullscreen}" />
+    <preference name="android-minSdkVersion" value="24" />
+    <preference name="android-targetSdkVersion" value="34" />
+    <preference name="AndroidXEnabled" value="true" />
+    <preference name="AndroidWindowSplashScreenAnimatedIcon" value="res/icon/android/xxxhdpi.png" />
+    <preference name="AndroidWindowSplashScreenBackground" value="${cfg.bgColor}" />
+
+    <access origin="*" />
+    ${cfg.externalLinks ? '<allow-intent href="http://*/*" />\n    <allow-intent href="https://*/*" />' : ''}
+
+    <platform name="android">
+        <icon density="ldpi" src="res/icon/android/ldpi.png" />
+        <icon density="mdpi" src="res/icon/android/mdpi.png" />
+        <icon density="hdpi" src="res/icon/android/hdpi.png" />
+        <icon density="xhdpi" src="res/icon/android/xhdpi.png" />
+        <icon density="xxhdpi" src="res/icon/android/xxhdpi.png" />
+        <icon density="xxxhdpi" src="res/icon/android/xxxhdpi.png" />
+        <config-file parent="/manifest" target="AndroidManifest.xml">
+            ${perms.join('\n            ')}
+        </config-file>
+    </platform>
+</widget>`;
+    }
+
+    function prepareProcessedHtml(rawHtml, cfg) {
+      let html = rawHtml;
+      if (!/name=["']viewport["']/i.test(html)) {
+        const vp = `<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">`;
+        if (/<head[^>]*>/i.test(html)) {
+          html = html.replace(/<head[^>]*>/i, m => `${m}\n  ${vp}`);
+        } else {
+          html = `${vp}\n${html}`;
+        }
+      }
+
+      const extraTags = [];
+      projectState.cssFiles.forEach(f => {
+        if (!html.includes(f.name)) extraTags.push(`<link rel="stylesheet" href="css/${f.name}">`);
+      });
+      if (extraTags.length && /<\/head>/i.test(html)) {
+        html = html.replace(/<\/head>/i, `  ${extraTags.join('\n  ')}\n</head>`);
+      }
+
+      const jsTags = [];
+      projectState.jsFiles.forEach(f => {
+        if (!html.includes(f.name)) jsTags.push(`<script src="js/${f.name}"><\/script>`);
+      });
+
+      const cordovaBridge = `
+  ${jsTags.join('\n  ')}
+  <script src="cordova.js"><\/script>
+  <script>
+    document.addEventListener('deviceready', function () {
+      ${cfg.backExit ? `document.addEventListener('backbutton', function () {
+        if (window.history.length > 1) window.history.back();
+        else if (navigator.app) navigator.app.exitApp();
+      }, false);` : ''}
+      ${needsRuntimePerms(cfg) ? `
+      if (window.cordova && cordova.plugins && cordova.plugins.permissions) {
+        var perms = cordova.plugins.permissions;
+        var list = ${JSON.stringify(runtimePermList(cfg))};
+        perms.requestPermissions(list, function(){}, function(){});
+      }` : ''}
+    }, false);
+  <\/script>`;
+
+      if (!/src=["']cordova\.js["']/i.test(html)) {
+        if (/<\/body>/i.test(html)) {
+          html = html.replace(/<\/body>/i, `${cordovaBridge}\n</body>`);
+        } else {
+          html += `\n${cordovaBridge}`;
+        }
+      }
+      return html;
+    }
+
+    function escapeXml(str) {
+      return String(str).replace(/[<>&'"]/g, c => ({ '<': '<', '>': '>', '&': '&', "'": ''', '"': '"' }[c]));
+    }
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, c => ({ '&': '&', '<': '<', '>': '>', '"': '"', "'": ''' }[c]));
+    }
+
+    function refreshInspector() {
+      const cfg = getConfig();
+      const box = document.getElementById('codeInspector');
+      if (projectState.activeTab === 'bat') box.textContent = generateBuildBat();
+      else if (projectState.activeTab === 'vbs') box.textContent = generateBuildVbs();
+      else if (projectState.activeTab === 'ps1') box.textContent = generateBuildGuiPs1(cfg);
+      else box.textContent = generateConfigXml(cfg);
+    }
+
+    document.querySelectorAll('.inspector-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.inspector-tab').forEach(b => {
+          b.className = 'inspector-tab flex-1 py-1.5 px-2 rounded-lg font-semibold text-slate-400 hover:text-white';
+        });
+        btn.className = 'inspector-tab flex-1 py-1.5 px-2 rounded-lg font-semibold bg-panel text-white';
+        projectState.activeTab = btn.dataset.tab;
+        refreshInspector();
+      });
+    });
+
+    document.getElementById('packageId').addEventListener('input', (e) => {
+      const valid = /^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*){2,}$/.test(e.target.value.trim());
+      const lbl = document.getElementById('pkgStatus');
+      lbl.textContent = valid ? 'Valid Package ID' : 'Use format: com.company.app';
+      lbl.className = valid ? 'text-[11px] text-emerald-400 font-medium' : 'text-[11px] text-rose-400 font-medium';
+      refreshInspector();
+    });
+
+    ['appName', 'appVersion', 'versionCode', 'orientation', 'buildVariant', 'optFullscreen', 'optExternalLinks', 'optBackExit', 'optAutoInstallTools', 'permInternet', 'permNetwork', 'permCamera', 'permLocation', 'permMic', 'permMedia', 'permStorage', 'permVibrate', 'permFlash', 'permNotif', 'iconBg1'].forEach(id => {
+      document.getElementById(id).addEventListener('change', refreshInspector);
+      document.getElementById(id).addEventListener('input', refreshInspector);
+    });
+    document.getElementById('permAllBtn').addEventListener('click', () => {
+      const ids = ['permInternet', 'permNetwork', 'permCamera', 'permLocation', 'permMic', 'permMedia', 'permStorage', 'permVibrate', 'permFlash', 'permNotif'];
+      const allOn = ids.every(id => document.getElementById(id).checked);
+      ids.forEach(id => { document.getElementById(id).checked = !allOn; });
+      refreshInspector();
+    });
+    refreshInspector();
+
+    function setZipProgress(pct, label) {
+      document.getElementById('zipProgressWrap').classList.remove('hidden');
+      document.getElementById('zipProgressBar').style.width = `${pct}%`;
+      document.getElementById('zipProgressPct').textContent = `${pct}%`;
+      document.getElementById('zipProgressLabel').textContent = label;
+    }
+
+    async function buildAndDownloadZip() {
+      if (!projectState.mainHtml) {
+        showToast('Please select a Main HTML file first (or click "Load Demo Single-File HTML App").', 'error');
+        return;
+      }
+      if (typeof JSZip === 'undefined') {
+        showToast('JSZip library is still loading. Please check your internet connection and retry.', 'error');
+        return;
+      }
+
+      const cfg = getConfig();
+      setZipProgress(15, 'Initializing Cordova workspace structure...');
+
+      const zip = new JSZip();
+      const rootFolder = zip.folder(`${cfg.safeSlug}-Cordova-APK`);
+
+      rootFolder.file('build.bat', generateBuildBat());
+      rootFolder.file('build.vbs', generateBuildVbs());
+      rootFolder.file('build-gui.ps1', generateBuildGuiPs1(cfg));
+      rootFolder.file('config.xml', generateConfigXml(cfg));
+      rootFolder.file('package.json', JSON.stringify({
+        name: cfg.packageId.toLowerCase(),
+        displayName: cfg.appName,
+        version: cfg.version,
+        description: 'Generated by HTML TO APK BUILDER PRO',
+        main: 'index.html',
+        license: 'Apache-2.0'
+      }, null, 2));
+
+      setZipProgress(45, 'Injecting mobile viewport & Cordova bridge into www/index.html...');
+
+      const www = rootFolder.folder('www');
+      www.file('index.html', prepareProcessedHtml(projectState.mainHtml.content, cfg));
+
+      const cssDir = www.folder('css');
+      projectState.cssFiles.forEach(f => cssDir.file(f.name, f.content));
+      const jsDir = www.folder('js');
+      projectState.jsFiles.forEach(f => jsDir.file(f.name, f.content));
+      const imgDir = www.folder('images');
+      projectState.assetFiles.forEach(f => imgDir.file(f.name, f.arrayBuffer));
+
+      setZipProgress(70, 'Rendering multi-density Android PNG icons...');
+
+      const iconDir = rootFolder.folder('res').folder('icon').folder('android');
+      const iconBlobs = await generateAndroidIconBlobs();
+      for (const [density, blob] of Object.entries(iconBlobs)) {
+        iconDir.file(`${density}.png`, blob);
+      }
+
+      rootFolder.file('README.txt',
+`==========================================================
+HTML TO APK BUILDER PRO — QUICK BUILD INSTRUCTIONS
+==========================================================
+0. IF WINDOWS BLOCKS THE FILES: right-click the downloaded .zip -> Properties ->
+   tick "Unblock" -> OK, THEN extract. (Do this before extracting.)
+   If a blue "Windows protected your PC" box appears: click "More info" -> "Run anyway".
+1. Extract this entire ZIP folder to a local directory (e.g., C:\\Apps\\${cfg.safeSlug}).
+2. Double-click "build.vbs" (or build.bat). Click YES on the Administrator prompt.
+   The launcher unblocks all files and allows scripts automatically.
+3. A dark-navy PowerShell Build GUI will open with a live 0% -> 100% progress bar.
+4. Once it reaches 100%, open the "dist\\" folder to find your compiled Android APK:
+   dist\\${cfg.safeSlug}_v${cfg.version}_${cfg.buildVariant}.apk
+==========================================================
+`);
+
+      setZipProgress(90, 'Compressing ZIP archive...');
+      const zipBlob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+
+      const url = URL.createObjectURL(zipBlob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${cfg.safeSlug}-Cordova-APK.zip`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+
+      setZipProgress(100, 'ZIP Downloaded! Extract it and double-click build.vbs.');
+      showToast(`Downloaded ${cfg.safeSlug}-Cordova-APK.zip! Extract it and double-click build.vbs to launch the 0%–100% PowerShell APK Builder GUI.`, 'success');
+    }
+
+    document.getElementById('mainGenerateBtn').addEventListener('click', buildAndDownloadZip);
+    document.getElementById('headerGenerateBtn').addEventListener('click', buildAndDownloadZip);
+</script>
+</body>
+</html>
