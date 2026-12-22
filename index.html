@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/shaka-player@4.16.2/dist/controls.css">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; background: #0a0a0a; overflow: hidden; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+    #player-container { position: fixed; inset: 0; background: #000; display: flex; align-items: center; justify-content: center; }
+    video { width: 100%; height: 100%; object-fit: contain; background: #000; }
+    video.mode-fill { object-fit: fill; }
+    video.mode-cover { object-fit: cover; }
+
+    #status {
+      position: fixed; top: max(16px, env(safe-area-inset-top)); right: 16px; z-index: 9997;
+      display: flex; align-items: center; gap: 7px; padding: 6px 15px 6px 11px;
+      background: rgba(10, 10, 10, .88); border: 1px solid rgba(255, 255, 255, .07);
+      font-size: 11.5px; font-weight: 500; letter-spacing: .2px; border-radius: 24px;
+      pointer-events: none; opacity: 0; transition: opacity .25s ease;
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      white-space: nowrap; box-shadow: 0 2px 14px rgba(0, 0, 0, .45); color: #c0c0c0;
+    }
+    #status.show { opacity: 1; }
+    .st-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; background: #60a5fa; }
+    #status.live .st-dot { background: #22d3a0; animation: dot-pulse 2s ease-in-out infinite; }
+    #status.warn .st-dot { background: #fb923c; animation: dot-pulse 1s ease-in-out infinite; }
+    #status.err .st-dot { background: #f87171; }
+    @keyframes dot-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.55); } }
+
+    .sp-fit-btn {
+      background: transparent !important; border: none !important; cursor: pointer !important;
+      padding: 0 7px !important; min-width: auto !important; opacity: .75;
+      display: flex; align-items: center; justify-content: center; height: 100%;
+      transition: opacity .15s; color: #fff !important;
+    }
+    .sp-fit-btn:hover { opacity: 1; }
+    .fit-pill {
+      font-size: 10px; font-weight: 700; letter-spacing: .4px; padding: 3px 7px;
+      border-radius: 4px; line-height: 1; border: 1.5px solid rgba(255, 255, 255, .28);
+      color: rgba(255, 255, 255, .8); pointer-events: none; white-space: nowrap;
+      transition: border-color .2s, color .2s;
+    }
+    .sp-fit-btn:hover .fit-pill { border-color: rgba(255, 255, 255, .55); color: #fff; }
+    .sp-fit-btn.mode-fill .fit-pill { border-color: #38bdf8; color: #38bdf8; }
+    .sp-fit-btn.mode-cover .fit-pill { border-color: #a78bfa; color: #a78bfa; }
+
+    .shaka-controls-container button { color: #fff !important; }
+    .shaka-video-container { background-color: #000 !important; }
+    @media (max-width: 380px) { .fit-pill { font-size: 9px; padding: 2px 5px; } }
+  </style>
+</head>
+<body>
+
+<div id="player-container">
+  <video id="video" autoplay muted playsinline preload="metadata"></video>
+</div>
+
+<div id="status"><span class="st-dot"></span><span id="statusText">Live</span></div>
+
+<script src="https://cdn.jsdelivr.net/npm/shaka-player@4.16.2/dist/shaka-player.ui.min.js"></script>
+<script>
+(() => {
+  "use strict";
+
+  const CONFIG = {
+    streamUrl: "https://jiotvpllive.cdn.jio.com/bpk-tv/StarSportsKhel_BTS/WDVLive/index.mpd",
+    drmKeys: [
+      "906cc35528ca58348e7fed58f8796687:3a1eaff9da6a0083567fb1ea1eaa21f5",
+      "1dfe1c29b8f15ab3a158bb27eb5b8d3f:432ff00824d61ff1da1348cc53e0968c",
+      "942646c32cde5325a7c33b137cf7d46e:ebb1edf4d1ca69738d8cf378a00ad35d",
+      "2898824f2440509698d04f0109f1d285:58e2fbc4e5ae22f973c21c402340debc",
+      "1eb81f72a86d56c3bdfe905c2e987d1d:4720e2ac970828d2befb2cf838d486fb"
+    ],
+    cookieUrl: "https://allrounder2-0.pages.dev/api/khel.json"
+  };
+
+  const video = document.getElementById("video");
+  const container = document.getElementById("player-container");
+  const statusEl = document.getElementById("status");
+  const statusText = document.getElementById("statusText");
+
+  let statusTimer = null;
+  function setStatus(msg = "Live", type = "live", dur = 4000) {
+    statusText.textContent = msg;
+    statusEl.className = `show ${type}`;
+    clearTimeout(statusTimer);
+    if (dur !== 0) {
+      statusTimer = setTimeout(() => statusEl.classList.remove("show"), dur);
+    }
+  }
+
+  function getRatioLabel(w, h) {
+    if (!w || !h) return "—";
+    const real = w / h;
+    const named = { "16:9": 16 / 9, "4:3": 4 / 3, "21:9": 21 / 9, "1:1": 1, "9:16": 9 / 16, "3:2": 3 / 2, "5:4": 5 / 4, "2:1": 2 };
+    for (const [label, ratio] of Object.entries(named)) {
+      if (Math.abs(ratio - real) < 0.02) return label;
+    }
+    const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+    const g = gcd(w, h) || 1;
+    const rw = w / g, rh = h / g;
+    return rw <= 40 && rh <= 40 ? `${rw}:${rh}` : `${real.toFixed(2)}:1`;
+  }
+
+  function injectFitButton() {
+    const panel = container.querySelector(".shaka-controls-button-panel");
+    if (!panel) return false;
+
+    const FITS = ["contain", "fill", "cover"];
+    const LABELS = { contain: "Fit", fill: "Fill", cover: "Zoom" };
+    let fitIdx = 0;
+    let currentRatio = "—";
+
+    const fitBtn = document.createElement("button");
+    fitBtn.className = "sp-fit-btn";
+    fitBtn.title = "Video Fit: Fit";
+    fitBtn.setAttribute("aria-label", "Cycle Video Fit Mode");
+    fitBtn.innerHTML = '<span class="fit-pill">—</span>';
+
+    const pill = fitBtn.querySelector(".fit-pill");
+    const anchor = panel.querySelector(".shaka-fullscreen-button");
+    panel.insertBefore(fitBtn, anchor || null);
+
+    const applyFit = (i) => {
+      fitIdx = i;
+      const mode = FITS[i];
+      video.classList.remove("mode-fill", "mode-cover");
+      fitBtn.classList.remove("mode-fill", "mode-cover");
+      if (mode !== "contain") {
+        video.classList.add(`mode-${mode}`);
+        fitBtn.classList.add(`mode-${mode}`);
+      }
+      fitBtn.title = `Video Fit: ${LABELS[mode]}`;
+      pill.textContent = mode === "contain" ? currentRatio : LABELS[mode];
+    };
+
+    fitBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      applyFit((fitIdx + 1) % FITS.length);
+    });
+
+    const onFullscreenChange = () => {
+      if (!(document.fullscreenElement || document.webkitFullscreenElement)) applyFit(0);
+    };
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+    document.addEventListener("webkitfullscreenchange", onFullscreenChange);
+
+    let tries = 0;
+    const updateRatio = () => {
+      if (video.videoWidth > 0) {
+        currentRatio = getRatioLabel(video.videoWidth, video.videoHeight);
+        if (FITS[fitIdx] === "contain") pill.textContent = currentRatio;
+        tries = 0;
+      } else if (tries++ < 15) {
+        setTimeout(updateRatio, 700);
+      }
+    };
+
+    video.addEventListener("loadedmetadata", () => { tries = 0; updateRatio(); });
+    video.addEventListener("resize", updateRatio);
+    video.addEventListener("timeupdate", updateRatio, { once: true });
+    updateRatio();
+
+    return true;
+  }
+
+  function buildClearKeys(keys) {
+    return Object.fromEntries(
+      keys
+        .map((pair) => pair.split(":").map((s) => s.trim()))
+        .filter(([kid, key]) => kid && key)
+    );
+  }
+
+  async function initPlayer() {
+    shaka.polyfill.installAll();
+    if (!shaka.Player.isBrowserSupported()) {
+      setStatus("Browser Not Supported", "err", 0);
+      return;
+    }
+
+    const player = new shaka.Player();
+    await player.attach(video);
+
+    const ui = new shaka.ui.Overlay(player, container, video);
+    ui.configure({
+      addBigPlayButton: true,
+      controlPanelElements: ["play_pause", "mute", "time_and_duration", "spacer", "quality", "picture_in_picture", "fullscreen"],
+      seekBarColors: { base: "#828282", buffered: "#ffc336", played: "#1fc7ff" }
+    });
+
+    let injectTries = 0;
+    const tryInject = () => {
+      if (!injectFitButton() && ++injectTries < 5) setTimeout(tryInject, 150);
+    };
+    tryInject();
+
+    player.configure({
+      drm: { clearKeys: buildClearKeys(CONFIG.drmKeys) },
+      manifest: { defaultPresentationDelay: 5 },
+      streaming: { lowLatencyMode: true, bufferingGoal: 10, rebufferingGoal: 2, safeSeekOffset: 5 }
+    });
+
+    try {
+      const res = await fetch(CONFIG.cookieUrl, { cache: "no-store" });
+      const { cookie } = await res.json();
+      if (cookie) {
+        const urlCookie = cookie.replace(/^__hdnea__=/, "");
+        const { MANIFEST, SEGMENT } = shaka.net.NetworkingEngine.RequestType;
+
+        player.getNetworkingEngine().registerRequestFilter((type, request) => {
+          request.headers["Referer"] = "";
+          request.headers["User-Agent"] = "plaYtv/7.1.5 (Linux;Android 13) ExoPlayerLib/2.11.6";
+          request.headers["Cookie"] = cookie;
+
+          if ((type === MANIFEST || type === SEGMENT) && !request.uris[0].includes("__hdnea__")) {
+            const sep = request.uris[0].includes("?") ? "&" : "?";
+            request.uris[0] += `${sep}__hdnea__=${urlCookie}`;
+          }
+        });
+      }
+    } catch {}
+
+    const unmute = () => { video.muted = false; };
+    video.addEventListener("play", unmute);
+    container.addEventListener("pointerdown", unmute, { capture: true, once: true });
+    container.addEventListener("click", unmute, { capture: true, once: true });
+
+    player.addEventListener("error", (ev) => {
+      setStatus(`Stream error: ${ev.detail.code || ""}`, "err", 5000);
+    });
+
+    try {
+      setStatus("Loading…", "warn", 0);
+      await player.load(CONFIG.streamUrl);
+      setStatus("Live", "live", 4000);
+      video.play().catch(() => {});
+    } catch {
+      setStatus("Error loading stream", "err", 0);
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", initPlayer);
+})();
+</script>
+</body>
+</html>
